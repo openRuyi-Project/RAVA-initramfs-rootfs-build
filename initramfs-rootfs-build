@@ -189,7 +189,8 @@ load_profile() {
             INSTALL_MODE="group"
             INSTALL_TARGET="minimal-environment"
             EXTRA_PACKAGES="systemd-timesyncd dracut dracut-network nfs-utils"
-            DRACUT_ADD_DRIVERS=""
+            # rva20 附加 k1-emac 网卡驱动
+            DRACUT_ADD_DRIVERS="--add-drivers k1-emac"
             ;;
         openEuler-24.03-LTS-SP3-RVA23)
             REPO_ID="openEuler-24.03-LTS-SP3-RVA23"
@@ -209,7 +210,8 @@ load_profile() {
             INSTALL_TARGET="openruyi-minimal"
             # openruyi 的 dracut 已包含 dracut-network, 无需单独安装
             EXTRA_PACKAGES="systemd-timesyncd systemd libseccomp NetworkManager dracut nfs-client"
-            DRACUT_ADD_DRIVERS=""
+            # 附加 k1-emac 网卡驱动
+            DRACUT_ADD_DRIVERS="--add-drivers k1-emac"
             ;;
         *)
             echo "错误: 不支持的 profile '${PROFILE_NAME}'"
