@@ -76,6 +76,21 @@ debug=true initramfs-rootfs-build /srv/guix_result/<commit> openruyi-rva23
 docker run --privileged --rm -e debug=true ...
 ```
 
+### 附加驱动
+
+脚本通过 `DRACUT_ADD_DRIVERS` 为各 profile 声明要额外打进 initramfs 的内核
+模块(空格分隔的模块名,不含 `.ko` 后缀),当前所有 profile 均为 `k1-emac`
+(K1 SoC 的以太网 MAC 驱动,`CONFIG_K1_EMAC`)。
+
+生成 initramfs 前会逐个检查 `lib/modules/<kver>/` 下是否存在对应的 `.ko*`:
+
+- 存在:追加到 `dracut --add-drivers`,日志打印 `dracut 追加驱动: k1-emac`
+- 不存在(如内核配置未启用该模块):跳过并打印
+  `以下驱动在内核产物中不存在, 已跳过: k1-emac`,构建继续
+
+如需为 profile 增加其他驱动,修改 `load_profile()` 中对应的
+`DRACUT_ADD_DRIVERS="k1-emac <其他模块名>"` 即可。
+
 ## 运行
 
 容器需 `--privileged`(bind 挂载 `/dev` `/proc` `/sys`、loop 挂载制作 ext4 镜像),
@@ -124,8 +139,10 @@ initramfs-rootfs-build /srv/guix_result/<commit> openruyi-rva23
    openruyi 先做 `libudev-zero` → `systemd-udev` 替换再装额外包
    (`dracut` 依赖 `systemd-udev`,与 `libudev-zero` 冲突)
 2. **生成 initramfs**:把内核模块 `rsync` 进 chroot 的 `lib/modules/<kver>`,
-   chroot 内 `depmod` 后用 `dracut --no-hostonly --add " nfs network base "` 生成
-   (openEuler rva23 附加 `--add-drivers k1-emac` 网卡驱动)
+   chroot 内 `depmod` 后用 `dracut --no-hostonly --add " nfs network base "` 生成;
+   各 profile 声明的附加网卡驱动(目前为 `k1-emac`)会先在模块目录中检测,
+   存在才通过 `--add-drivers` 加入(日志中打印实际加入/跳过的驱动),
+   内核未编译该模块时自动跳过、不会失败
 3. **配置并清理 rootfs**:配置 `fstab`、`hostname`、root 密码、sshd、
    `resolv.conf`、timesyncd NTP(openruyi 另有 systemd-resolve
    用户 + NetworkManager 自启),然后清理 dnf 缓存、卸载挂载

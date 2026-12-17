@@ -92,6 +92,7 @@ INSTALL_MODE=""
 INSTALL_TARGET=""
 EXTRA_PACKAGES=""
 DRACUT_ADD_DRIVERS=""
+# 附加驱动的检查逻辑见 create_initramfs()
 
 # 挂载/临时文件状态(cleanup 用)
 CURRENT_ROOTFS_DIR=""
@@ -190,7 +191,7 @@ load_profile() {
             INSTALL_TARGET="minimal-environment"
             EXTRA_PACKAGES="systemd-timesyncd dracut dracut-network nfs-utils"
             # rva20 附加 k1-emac 网卡驱动
-            DRACUT_ADD_DRIVERS="--add-drivers k1-emac"
+            DRACUT_ADD_DRIVERS="k1-emac"
             ;;
         openEuler-24.03-LTS-SP3-RVA23)
             REPO_ID="openEuler-24.03-LTS-SP3-RVA23"
@@ -200,7 +201,7 @@ load_profile() {
             INSTALL_TARGET="minimal-environment"
             EXTRA_PACKAGES="systemd-timesyncd dracut dracut-network nfs-utils"
             # rva23 附加 k1-emac 网卡驱动
-            DRACUT_ADD_DRIVERS="--add-drivers k1-emac"
+            DRACUT_ADD_DRIVERS="k1-emac"
             ;;
         openruyi-rva20|openruyi-rva23)
             REPO_ID="${PROFILE_NAME}"
@@ -211,7 +212,7 @@ load_profile() {
             # openruyi 的 dracut 已包含 dracut-network, 无需单独安装
             EXTRA_PACKAGES="systemd-timesyncd systemd libseccomp NetworkManager dracut nfs-client"
             # 附加 k1-emac 网卡驱动
-            DRACUT_ADD_DRIVERS="--add-drivers k1-emac"
+            DRACUT_ADD_DRIVERS="k1-emac"
             ;;
         *)
             echo "错误: 不支持的 profile '${PROFILE_NAME}'"
@@ -314,7 +315,28 @@ create_initramfs() {
 
     echo "[${PROFILE_NAME}] 生成 initramfs (dracut)..."
     chroot "${rootfs_dir}" depmod "${KVER}"
-    chroot "${rootfs_dir}" /bin/bash -c "dracut /root/initramfs.img --no-hostonly --add ' nfs network base ' ${DRACUT_ADD_DRIVERS} --kver ${KVER} && md5sum /root/initramfs.img > /root/initramfs.img.md5sum"
+
+    # 逐个检查 profile 声明的附加驱动是否真的编成了模块(内核配置未启用时不存在)
+    local drivers=() skipped=() d found
+    for d in ${DRACUT_ADD_DRIVERS}; do
+        found=$(find "${rootfs_dir}/lib/modules/${KVER}" -name "${d}.ko*" -print -quit)
+        if [[ -n "${found}" ]]; then
+            drivers+=("${d}")
+        else
+            skipped+=("${d}")
+        fi
+    done
+
+    local add_drivers_arg=""
+    if (( ${#drivers[@]} )); then
+        add_drivers_arg="--add-drivers ${drivers[*]}"
+        echo "[${PROFILE_NAME}] dracut 追加驱动: ${drivers[*]}"
+    fi
+    if (( ${#skipped[@]} )); then
+        echo "[${PROFILE_NAME}] 以下驱动在内核产物中不存在, 已跳过: ${skipped[*]}"
+    fi
+
+    chroot "${rootfs_dir}" /bin/bash -c "dracut /root/initramfs.img --no-hostonly --add ' nfs network base ' ${add_drivers_arg} --kver ${KVER} && md5sum /root/initramfs.img > /root/initramfs.img.md5sum"
 }
 
 configure_rootfs() {
