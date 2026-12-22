@@ -82,6 +82,10 @@ ROOT_PASSWORD='openEuler12#$'
 NTP_SERVERS="ntp.aliyun.com ntp.tencent.com"
 FALLBACK_NTP="0.pool.ntp.org 1.pool.ntp.org"
 IMG_RESERVED_MB=5120
+# 代理配置(仅写入 tar.gz 的 /etc/profile.d/proxy.sh, 与 RAVA_ROOTFS 一致)
+PROXY_HTTP="http://10.200.1.1:8888"
+PROXY_HTTPS="http://10.200.1.1:8888"
+PROXY_SOCKS="socks5://10.200.1.1:8585"
 
 # 当前 profile 的发行版配置(load_profile 填充)
 PROFILE_NAME=""
@@ -366,7 +370,7 @@ EOF
     fi
 
     cat > "${rootfs_dir}/etc/resolv.conf" << 'EOF'
-nameserver 223.5.5.5
+nameserver 8.8.8.8
 EOF
 
     mkdir -p "${rootfs_dir}/etc/systemd"
@@ -418,6 +422,14 @@ package_rootfs() {
     chmod 0644 "${out_dir}/${PROFILE_NAME}-rootfs.img.zst"*
 
     echo "[${PROFILE_NAME}] 创建 tar.gz 压缩包..."
+    # 代理配置只加入 tar.gz(与 RAVA_ROOTFS 一致, img.zst 不含)
+    cat > "${rootfs_dir}/etc/profile.d/proxy.sh" << EOF
+export https_proxy=${PROXY_HTTPS}
+export http_proxy=${PROXY_HTTP}
+export all_proxy=${PROXY_SOCKS}
+EOF
+    chmod +x "${rootfs_dir}/etc/profile.d/proxy.sh"
+
     tar -czf "${out_dir}/${PROFILE_NAME}-rootfs.tar.gz" -C "${rootfs_dir}" .
     md5sum "${out_dir}/${PROFILE_NAME}-rootfs.tar.gz" > "${out_dir}/${PROFILE_NAME}-rootfs.tar.gz.md5sum"
     chmod 0644 "${out_dir}/${PROFILE_NAME}-rootfs.tar.gz"*
