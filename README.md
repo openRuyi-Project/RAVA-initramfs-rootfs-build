@@ -133,7 +133,9 @@ initramfs-rootfs-build /srv/guix_result/<commit> openruyi-rva23
 
 1. **安装目标系统**:在 mktemp 临时目录(容器本地 `/tmp`,可用 `TMPDIR`
    重定向)里,用 `dnf --forcearch riscv64 --installroot` 安装对应发行版
-   (openEuler: `minimal-environment` 环境组;openruyi: `openruyi-minimal` 包),
+   (openEuler: `minimal-environment` 环境组,排除 `NetworkManager-config-server`
+   ——其 `no-auto-default=*` 会让 NM 不给以太网口自动建 DHCP 连接,导致启动后无 IP;
+   openruyi: `openruyi-minimal` 包),
    附加 `dracut`、`nfs-utils`/`nfs-client`、`systemd-timesyncd` 等
    (openEuler 另加 `dracut-network`;openruyi 的 `dracut` 已包含);
    openruyi 先做 `libudev-zero` → `systemd-udev` 替换再装额外包
@@ -144,10 +146,12 @@ initramfs-rootfs-build /srv/guix_result/<commit> openruyi-rva23
    存在才通过 `--add-drivers` 加入(日志中打印实际加入/跳过的驱动),
    内核未编译该模块时自动跳过、不会失败
 3. **配置并清理 rootfs**:配置 `fstab`、`hostname`、root 密码、sshd、
-   `resolv.conf`、timesyncd NTP(openruyi 另有 systemd-resolve
-   用户 + NetworkManager 自启),然后清理 dnf 缓存、卸载挂载
+   `resolv.conf`(`nameserver 8.8.8.8`)、timesyncd NTP(openruyi 另有
+   systemd-resolve 用户 + NetworkManager 自启),然后清理 dnf 缓存、卸载挂载
 4. **打包 rootfs**:ext4 镜像(rootfs 大小 + 5120MB 预留)zstd 压缩为
-   `img.zst`,目录打包为 `tar.gz`,均生成 md5sum 校验文件
+   `img.zst`;随后写入 `/etc/profile.d/proxy.sh`(`http_proxy`/`https_proxy`/
+   `all_proxy`,指向 `10.200.1.1`,**仅 tar.gz 包含**)再打包目录为 `tar.gz`,
+   均生成 md5sum 校验文件
 5. **清理** rootfs 工作目录,只保留打包产物
 
 失败即退出,EXIT trap 兜底 umount 当前 chroot 的挂载、清理临时镜像文件和
