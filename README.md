@@ -133,7 +133,9 @@ initramfs-rootfs-build /srv/guix_result/<commit> openruyi-rva23
 
 1. **安装目标系统**:在 mktemp 临时目录(容器本地 `/tmp`,可用 `TMPDIR`
    重定向)里,用 `dnf --forcearch riscv64 --installroot` 安装对应发行版
-   (openEuler: `minimal-environment` 环境组;openruyi: `openruyi-minimal` 包),
+   (openEuler: `minimal-environment` 环境组,排除 `NetworkManager-config-server`
+   ——其 `no-auto-default=*` 会让 NM 不给以太网口自动建 DHCP 连接,导致启动后无 IP;
+   openruyi: `openruyi-minimal` 包),
    附加 `dracut`、`nfs-utils`/`nfs-client`、`systemd-timesyncd` 等
    (openEuler 另加 `dracut-network`;openruyi 的 `dracut` 已包含);
    openruyi 先做 `libudev-zero` → `systemd-udev` 替换再装额外包

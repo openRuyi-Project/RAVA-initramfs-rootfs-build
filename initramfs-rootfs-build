@@ -271,12 +271,15 @@ gpgcheck=0
 EOF
 
     echo "[${PROFILE_NAME}] 安装目标系统: ${INSTALL_TARGET} (模式: ${INSTALL_MODE})..."
+    # openEuler 的 minimal-environment 会带入 NetworkManager-config-server, 其
+    # 00-server.conf 设置 no-auto-default=*, NM 不会给以太网口自动建 DHCP 连接,
+    # 虚机/开发板启动后拿不到 IP(与 RAVA_ROOTFS 一致, 安装时排除)
     if [ "${INSTALL_MODE}" = "group" ]; then
         retry 10 30 dnf group install -y \
             --disablerepo='*' --enablerepo="${REPO_ID}" \
             --forcearch riscv64 --installroot "${rootfs_dir}" \
             "${releasever_args[@]}" \
-            --nodocs --exclude='kernel*' \
+            --nodocs --exclude='kernel*' --exclude='NetworkManager-config-server' \
             "${INSTALL_TARGET}"
     else
         retry 10 30 dnf install -y \
